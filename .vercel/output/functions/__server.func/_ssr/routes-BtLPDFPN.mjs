@@ -1,13 +1,14 @@
-import { i as __toESM } from "../_runtime.mjs";
+import { o as __toESM } from "../_runtime.mjs";
 import { b as require_jsx_runtime, q as require_react } from "../_libs/@tanstack/react-router+[...].mjs";
 import { n as TSS_SERVER_FUNCTION, r as getServerFnById, t as createServerFn } from "./ssr.mjs";
 import { a as NEXT_TIER_VOLUME_USD, c as entryTier, i as FEE_SCHEDULE_AS_OF, n as DEFAULT_CONFIG, o as SOLANA_USDC_MINT, r as ENTRY_TIERS, s as STRATEGY_VERSION, t as APPROVED_SOLANA_USDC } from "./types-C1sg_twV.mjs";
 import { a as maskHookUrl, n as hookKindLabel, o as sanitizeEvent, r as inspectWebhookUrl } from "./webhooks-CTMcEZJM.mjs";
-import { a as latestAnalysis, c as roundTo, i as emaSeries, l as rsiSeries, n as applyNews, o as macdSeries, r as buildSnapshot, t as analyzeAt } from "./analyze-DQu0Dy5p.mjs";
+import { a as latestAnalysis, c as roundTo, i as emaSeries, l as rsiSeries, o as macdSeries, r as buildSnapshot } from "./analyze-DQu0Dy5p.mjs";
+import { _ as stepCandle, a as availableCash, c as createBook, d as reconcile, g as setEmergency, h as runSequence, i as assessSettlement, l as drawdown, m as runBacktest, o as btcQty, p as reservedTotal, s as buildPlan, t as BUILD_RUNGS, u as equityOf, v as unrealized, y as verifyChain } from "./portfolio-C9l6-xsc.mjs";
 import { a as ShieldAlert, c as Pause, d as Download, f as Ban, i as Square, l as Lock, n as Unplug, o as Plug, p as Activity, s as Play, t as Webhook, u as ExternalLink } from "../_libs/lucide-react.mjs";
 import { a as ResponsiveContainer, i as Area, n as YAxis, o as Tooltip, r as XAxis, t as AreaChart } from "../_libs/recharts+[...].mjs";
 import { n as create, t as persist } from "../_libs/zustand.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/routes-CyJ0gLft.js
+//#region node_modules/.nitro/vite/services/ssr/assets/routes-BtLPDFPN.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 var DEFAULT_DESK_SCRIPT = `entry when crossover(ema(close, 9), ema(close, 21)) and rsi(close, 14) < 60
@@ -350,7 +351,7 @@ function sampleCandles() {
 	}
 	return out;
 }
-function usd$1(n) {
+function usd$2(n) {
 	return n.toLocaleString("en-US", {
 		style: "currency",
 		currency: "USD"
@@ -423,11 +424,11 @@ function ScriptDesk({ candles }) {
 						className: "mt-2",
 						children: [
 							"Net ",
-							usd$1(run.net),
+							usd$2(run.net),
 							" after ",
-							usd$1(run.fees),
+							usd$2(run.fees),
 							" in fees. USDC mark for Cash App ",
-							usd$1(run.markedUsdc),
+							usd$2(run.markedUsdc),
 							". Not sent."
 						]
 					}),
@@ -439,769 +440,6 @@ function ScriptDesk({ candles }) {
 			}) : null
 		]
 	});
-}
-var BASE58 = /^[1-9A-HJ-NP-Za-km-z]+$/;
-function inspectAddress(address) {
-	const reasons = [];
-	if (address.startsWith("0x")) reasons.push("Ethereum-style address rejected. USDC must settle on Solana.");
-	if (!BASE58.test(address)) reasons.push("Address is not Solana base58.");
-	if (address.length < 32 || address.length > 44) reasons.push(`Unexpected length ${address.length}.`);
-	if (address !== "9dgmpqcPC9iRRiJvEc2i8AHKoMkiM8fosH4muuRETegY") reasons.push("Address is not the owner-approved Cash App Solana destination.");
-	return {
-		ok: reasons.length === 0,
-		reasons
-	};
-}
-function assertApprovedDestination(address, network, asset, mint) {
-	const reasons = [];
-	const base = inspectAddress(address);
-	reasons.push(...base.reasons);
-	if (network.toLowerCase() !== "solana") reasons.push(`Network ${network} rejected. Only Solana is approved.`);
-	if (asset.toUpperCase() !== "USDC") reasons.push(`Asset ${asset} rejected. Only USDC is approved.`);
-	if (mint !== "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v") reasons.push("USDC mint does not match the Solana USDC mint.");
-	return {
-		ok: reasons.length === 0,
-		reasons
-	};
-}
-var BUILD_RUNGS = [
-	{
-		realized: 0,
-		scale: .2
-	},
-	{
-		realized: 10,
-		scale: .4
-	},
-	{
-		realized: 25,
-		scale: .6
-	},
-	{
-		realized: 50,
-		scale: .8
-	},
-	{
-		realized: 100,
-		scale: 1
-	}
-];
-function buildScale(realizedNet) {
-	const net = Number.isFinite(realizedNet) ? realizedNet : 0;
-	let scale = BUILD_RUNGS[0].scale;
-	for (const rung of BUILD_RUNGS) if (net >= rung.realized) scale = rung.scale;
-	return scale;
-}
-function buildPlan(realizedNet, startedAtSec, nowSec) {
-	const net = Number.isFinite(realizedNet) ? realizedNet : 0;
-	let index = 0;
-	for (let i = 0; i < BUILD_RUNGS.length; i++) if (net >= BUILD_RUNGS[i].realized) index = i;
-	const current = BUILD_RUNGS[index];
-	const next = BUILD_RUNGS[index + 1] ?? null;
-	const span = next ? next.realized - current.realized : 1;
-	const progress = next ? Math.min(1, Math.max(0, (net - current.realized) / span)) : 1;
-	const minutes = Math.max(0, nowSec - startedAtSec) / 60;
-	const pace = net > 0 && minutes > 0 ? net / minutes : 0;
-	return {
-		scale: current.scale,
-		step: index + 1,
-		steps: BUILD_RUNGS.length,
-		nextRealized: next?.realized ?? null,
-		progress,
-		pace,
-		target: 1,
-		met: pace >= 1,
-		realized: net
-	};
-}
-var GENESIS = "00000000";
-function fnv1a(input) {
-	let h = 2166136261;
-	for (let i = 0; i < input.length; i++) {
-		h ^= input.charCodeAt(i);
-		h = Math.imul(h, 16777619);
-	}
-	return (h >>> 0).toString(16).padStart(8, "0");
-}
-function stable(value) {
-	return Object.keys(value).sort().map((k) => `${k}:${String(value[k])}`).join("|");
-}
-function dayKeyFromUnix(unix) {
-	return (/* @__PURE__ */ new Date(unix * 1e3)).toISOString().slice(0, 10);
-}
-function createBook(capital, now = 0) {
-	const key = now > 0 ? dayKeyFromUnix(now) : "1970-01-01";
-	return {
-		cash: roundTo(capital, 8),
-		position: null,
-		realizedNet: 0,
-		feesPaid: 0,
-		peakEquity: roundTo(capital, 8),
-		dayKey: key,
-		dayStartEquity: roundTo(capital, 8),
-		halts: [],
-		emergency: false,
-		events: [],
-		seenOrderIds: [],
-		settlementWatermark: 0,
-		pendingPayout: 0,
-		paidOut: 0,
-		settlementIds: [],
-		lastSweepDay: "",
-		closedTrades: 0,
-		wins: 0
-	};
-}
-function equityOf(book, price) {
-	return book.cash + (book.position?.qty ?? 0) * price;
-}
-function append(book, time, type, source, payload) {
-	const prev = book.events.length > 0 ? book.events[book.events.length - 1].hash : GENESIS;
-	const id = `${type}-${time}-${book.events.length}`;
-	const event = {
-		id,
-		time,
-		type,
-		source,
-		payload,
-		prevHash: prev,
-		hash: ""
-	};
-	event.hash = fnv1a(`${prev}|${id}|${time}|${type}|${stable(payload)}`);
-	return {
-		...book,
-		events: [...book.events, event]
-	};
-}
-function verifyChain(events) {
-	let prev = GENESIS;
-	for (const event of events) {
-		const expect = fnv1a(`${prev}|${event.id}|${event.time}|${event.type}|${stable(event.payload)}`);
-		if (event.prevHash !== prev || event.hash !== expect) return false;
-		prev = event.hash;
-	}
-	return true;
-}
-function withHalts(book, price, time, config, source) {
-	let next = book;
-	const key = dayKeyFromUnix(time);
-	const eq = equityOf(next, price);
-	if (key !== next.dayKey) next = {
-		...next,
-		dayKey: key,
-		dayStartEquity: roundTo(eq, 8),
-		halts: next.halts.filter((h) => h !== "DAILY_LOSS")
-	};
-	const dayLoss = next.dayStartEquity > 0 ? (next.dayStartEquity - eq) / next.dayStartEquity : 0;
-	const peak = Math.max(next.peakEquity, eq);
-	const dd = peak > 0 ? (peak - eq) / peak : 0;
-	const halts = new Set(next.halts);
-	const hadDaily = halts.has("DAILY_LOSS");
-	const hadDd = halts.has("DRAWDOWN");
-	if (dayLoss >= config.maxDailyLoss) halts.add("DAILY_LOSS");
-	if (dd >= config.maxDrawdown) halts.add("DRAWDOWN");
-	next = {
-		...next,
-		peakEquity: roundTo(peak, 8),
-		halts: [...halts]
-	};
-	if (!hadDaily && halts.has("DAILY_LOSS")) next = append(next, time, "RISK_HALT", source, {
-		code: "DAILY_LOSS",
-		dayLoss: roundTo(dayLoss, 6),
-		limit: config.maxDailyLoss
-	});
-	if (!hadDd && halts.has("DRAWDOWN")) next = append(next, time, "RISK_HALT", source, {
-		code: "DRAWDOWN",
-		drawdown: roundTo(dd, 6),
-		limit: config.maxDrawdown
-	});
-	return next;
-}
-function clientOrderId(time, side, price) {
-	return `adl-${time}-${side}-${Math.round(price * 100)}`;
-}
-function sizeEntry(book, analysis, config) {
-	if (!analysis.ready || analysis.atr == null) return {
-		ok: false,
-		reason: "No ATR"
-	};
-	const slip = config.slippageBps / 1e4;
-	const fill = roundTo(analysis.price * (1 + slip), 2);
-	const stopDist = Math.max(analysis.atr * config.atrMult, fill * .004);
-	const stop = roundTo(fill - stopDist, 2);
-	if (!(stop > 0) || !(fill > stop)) return {
-		ok: false,
-		reason: "Stop is not below entry"
-	};
-	const eq = equityOf(book, analysis.price);
-	const scale = buildScale(book.realizedNet);
-	let qty = eq * config.riskPerTrade * scale / (fill - stop);
-	const cap = eq * config.maxPositionPct * scale / fill;
-	const room = book.cash - config.minCashBuffer;
-	const affordable = room > 0 ? room / (fill * (1 + config.takerFee)) : 0;
-	qty = Math.min(qty, cap, affordable);
-	qty = roundTo(qty, 8);
-	if (!(qty > 0) || qty * fill < config.minNotionalUsd) return {
-		ok: false,
-		reason: "Size below minimum notional or cash buffer"
-	};
-	const feeIn = roundTo(qty * fill * config.takerFee, 8);
-	const riskAmt = (fill - stop) * qty + feeIn + stop * qty * config.takerFee;
-	let target = roundTo((config.minRewardRisk * riskAmt + fill * qty + feeIn) / (qty * (1 - config.takerFee)), 2);
-	let reward = (target - fill) * qty - feeIn - target * qty * config.takerFee;
-	let rewardRisk = riskAmt > 0 ? reward / riskAmt : 0;
-	let guard = 0;
-	while (rewardRisk + 1e-9 < config.minRewardRisk && guard < 8) {
-		target = roundTo(target + .01, 2);
-		reward = (target - fill) * qty - feeIn - target * qty * config.takerFee;
-		rewardRisk = riskAmt > 0 ? reward / riskAmt : 0;
-		guard += 1;
-	}
-	if (rewardRisk + 1e-9 < config.minRewardRisk) return {
-		ok: false,
-		reason: "Post-fee reward-to-risk is below the minimum"
-	};
-	if (book.position) return {
-		ok: false,
-		reason: "A position is already open"
-	};
-	if (book.halts.length > 0) return {
-		ok: false,
-		reason: `Halted: ${book.halts.join(",")}`
-	};
-	if (book.emergency) return {
-		ok: false,
-		reason: "Emergency shutdown"
-	};
-	return {
-		ok: true,
-		qty,
-		fill,
-		stop,
-		target,
-		feeIn,
-		rewardRisk
-	};
-}
-function closeAt(book, exitPrice, time, reason, config, source) {
-	const pos = book.position;
-	if (!pos) return book;
-	const px = roundTo(exitPrice, 2);
-	const proceeds = px * pos.qty;
-	const feeOut = roundTo(proceeds * config.takerFee, 8);
-	const cost = pos.entryPrice * pos.qty;
-	const pnl = roundTo(proceeds - feeOut - cost - pos.feeIn, 8);
-	let next = {
-		...book,
-		cash: roundTo(book.cash + proceeds - feeOut, 8),
-		position: null,
-		realizedNet: roundTo(book.realizedNet + pnl, 8),
-		feesPaid: roundTo(book.feesPaid + feeOut, 8),
-		closedTrades: book.closedTrades + 1,
-		wins: book.wins + (pnl > 0 ? 1 : 0)
-	};
-	const orderId = clientOrderId(time, "SELL", px);
-	next = recordOrderCycle(next, time, "SELL", orderId, pos.qty, px, feeOut, source, reason);
-	next = append(next, time, "POSITION_CLOSED", source, {
-		positionId: pos.id,
-		exit: px,
-		qty: pos.qty,
-		pnl,
-		feeOut,
-		reason,
-		setupScore: pos.setupScore
-	});
-	return next;
-}
-function recordOrderCycle(book, time, side, orderId, qty, price, fee, source, reason) {
-	if (book.seenOrderIds.includes(orderId)) return append(book, time, "ORDER_REJECTED", source, {
-		clientOrderId: orderId,
-		reason: "duplicate client order id"
-	});
-	let next = append(book, time, "ORDER_PROPOSED", source, {
-		clientOrderId: orderId,
-		side,
-		reason
-	});
-	next = append(next, time, "ORDER_AUTHORIZED", source, {
-		clientOrderId: orderId,
-		side,
-		authority: "paper-risk-engine"
-	});
-	next = append(next, time, "ORDER_SUBMITTED", source, {
-		clientOrderId: orderId,
-		side
-	});
-	const filled = markFilled({
-		clientOrderId: orderId,
-		productId: "BTC-USD",
-		side,
-		status: "SUBMITTED",
-		fill: null
-	}, {
-		price,
-		qty,
-		fee
-	});
-	next = append(next, time, "ORDER_FILLED", source, {
-		clientOrderId: orderId,
-		side,
-		price: filled.fill.price,
-		qty: filled.fill.qty,
-		fee: filled.fill.fee
-	});
-	return {
-		...next,
-		seenOrderIds: [...next.seenOrderIds, orderId]
-	};
-}
-function markFilled(order, fill) {
-	if (!fill || !(fill.qty > 0) || !(fill.price > 0) || !Number.isFinite(fill.fee) || fill.fee < 0) throw new Error("Refuse fill: price, size, and fee were not confirmed");
-	return {
-		...order,
-		status: "FILLED",
-		fill: {
-			price: fill.price,
-			qty: fill.qty,
-			fee: fill.fee
-		}
-	};
-}
-function openFrom(book, analysis, config, source) {
-	const sized = sizeEntry(book, analysis, config);
-	if (!sized.ok) {
-		const last = book.events[book.events.length - 1];
-		if (last?.type === "ENTRY_REJECTED" && last.payload.reason === sized.reason) return book;
-		return append(book, analysis.time, "ENTRY_REJECTED", source, { reason: sized.reason });
-	}
-	const orderId = clientOrderId(analysis.time, "BUY", sized.fill);
-	if (book.seenOrderIds.includes(orderId)) return append(book, analysis.time, "ORDER_REJECTED", source, {
-		clientOrderId: orderId,
-		reason: "duplicate client order id"
-	});
-	const position = {
-		id: `pos-${analysis.time}`,
-		openedAt: analysis.time,
-		qty: sized.qty,
-		entryPrice: sized.fill,
-		feeIn: sized.feeIn,
-		stop: sized.stop,
-		target: sized.target,
-		clientOrderId: orderId,
-		strategyVersion: config.strategyVersion,
-		reasons: analysis.reasons.slice(0, 6),
-		setupScore: analysis.setupScore
-	};
-	let next = {
-		...book,
-		cash: roundTo(book.cash - sized.qty * sized.fill - sized.feeIn, 8),
-		position,
-		feesPaid: roundTo(book.feesPaid + sized.feeIn, 8)
-	};
-	next = recordOrderCycle(next, analysis.time, "BUY", orderId, sized.qty, sized.fill, sized.feeIn, source, analysis.freshTrigger ?? "entry");
-	next = append(next, analysis.time, "POSITION_OPENED", source, {
-		positionId: position.id,
-		qty: position.qty,
-		entry: position.entryPrice,
-		stop: position.stop,
-		target: position.target,
-		rewardRisk: roundTo(sized.rewardRisk, 4),
-		setupScore: analysis.setupScore
-	});
-	return next;
-}
-function applyAnalysis(book, analysis, candle, config, opts) {
-	if (!verifyChain(book.events)) return book;
-	let next = withHalts(book, candle.close, candle.time, config, opts.source);
-	const openedAtStart = book.position;
-	const slip = config.slippageBps / 1e4;
-	if (next.position && opts.protect) {
-		const pos = next.position;
-		const stopHit = candle.low <= pos.stop;
-		const targetHit = candle.high >= pos.target;
-		if (stopHit) {
-			const exit = (candle.open < pos.stop ? Math.min(pos.stop, candle.open) : pos.stop) * (1 - slip);
-			next = closeAt(next, exit, candle.time, "STOP", config, opts.source);
-		} else if (targetHit) next = closeAt(next, pos.target, candle.time, "TARGET", config, opts.source);
-		else if (analysis.action === "EXIT_LONG" || analysis.regime === "CRASH") {
-			const why = analysis.regime === "CRASH" ? "CRASH" : analysis.reasons[0] ?? "EXIT";
-			next = closeAt(next, candle.close * (1 - slip), candle.time, why, config, opts.source);
-		}
-	}
-	if (openedAtStart && !next.position) return next;
-	if (!next.position && opts.allowEntries && analysis.action === "ENTER_LONG") {
-		if (next.emergency || next.halts.length > 0) {
-			const reason = next.emergency ? "Emergency shutdown" : `Halted: ${next.halts.join(",")}`;
-			const last = next.events[next.events.length - 1];
-			if (last?.type === "ENTRY_REJECTED" && last.payload.reason === reason) return next;
-			return append(next, candle.time, "ENTRY_REJECTED", opts.source, { reason });
-		}
-		return openFrom(next, analysis, config, opts.source);
-	}
-	return next;
-}
-function stepCandle(book, snap, index, config, opts) {
-	return applyAnalysis(book, applyNews(analyzeAt(snap, index), opts.newsShock === true, opts.newsNote ?? "News shock"), snap.candles[index], config, opts);
-}
-function runSequence(candles, config, opts, from = 60) {
-	const snap = buildSnapshot(candles);
-	let book = createBook(config.startingCapital, candles[0]?.time ?? 0);
-	for (let i = from; i < candles.length; i++) book = stepCandle(book, snap, i, config, opts);
-	return book;
-}
-function foldStats(trades, name, from, to, equityPath) {
-	const wins = trades.filter((t) => t.pnl > 0);
-	const losses = trades.filter((t) => t.pnl < 0);
-	const grossWin = wins.reduce((s, t) => s + t.pnl, 0);
-	const grossLoss = Math.abs(losses.reduce((s, t) => s + t.pnl, 0));
-	let peak = equityPath[0] ?? 0;
-	let maxDd = 0;
-	for (const eq of equityPath) {
-		peak = Math.max(peak, eq);
-		if (peak > 0) maxDd = Math.max(maxDd, (peak - eq) / peak);
-	}
-	return {
-		name,
-		from,
-		to,
-		trades: trades.length,
-		wins: wins.length,
-		net: roundTo(trades.reduce((s, t) => s + t.pnl, 0), 2),
-		fees: roundTo(trades.reduce((s, t) => s + t.fees, 0), 2),
-		maxDrawdown: roundTo(maxDd, 4),
-		profitFactor: grossLoss > 0 ? roundTo(grossWin / grossLoss, 3) : grossWin > 0 ? 999 : 0
-	};
-}
-function runBacktest(candles, config = DEFAULT_CONFIG) {
-	const warmup = 60;
-	const snap = buildSnapshot(candles);
-	const start = Math.min(warmup, Math.max(0, candles.length - 1));
-	let book = createBook(config.startingCapital, candles[start]?.time ?? 0);
-	const trades = [];
-	const path = [];
-	let openFee = 0;
-	for (let i = start; i < candles.length; i++) {
-		const before = book.position;
-		book = stepCandle(book, snap, i, config, {
-			allowEntries: true,
-			protect: true,
-			source: "backtest"
-		});
-		path.push(equityOf(book, candles[i].close));
-		if (!before && book.position) openFee = book.position.feeIn;
-		if (before && !book.position) {
-			const closed = book.events.filter((e) => e.type === "POSITION_CLOSED").at(-1);
-			const pnl = Number(closed?.payload.pnl ?? 0);
-			const feeOut = Number(closed?.payload.feeOut ?? 0);
-			trades.push({
-				openedAt: before.openedAt,
-				closedAt: candles[i].time,
-				entry: before.entryPrice,
-				exit: Number(closed?.payload.exit ?? candles[i].close),
-				qty: before.qty,
-				pnl,
-				fees: roundTo(openFee + feeOut, 8),
-				reason: String(closed?.payload.reason ?? ""),
-				setupScore: before.setupScore,
-				fold: 0
-			});
-		}
-	}
-	const usableFrom = start;
-	const usableTo = candles.length - 1;
-	const span = Math.max(1, usableTo - usableFrom);
-	const cut = usableFrom + Math.floor(span * .7);
-	const markFold = (t) => {
-		t.fold = t.closedAt <= (candles[cut]?.time ?? 0) ? 0 : 1;
-	};
-	trades.forEach(markFold);
-	const foldCount = 3;
-	const foldSize = Math.floor(span / foldCount);
-	const folds = [];
-	for (let f = 0; f < foldCount; f++) {
-		const a = usableFrom + f * foldSize;
-		const b = f === 2 ? usableTo : usableFrom + (f + 1) * foldSize - 1;
-		const fromT = candles[a]?.time ?? 0;
-		const toT = candles[b]?.time ?? 0;
-		const subset = trades.filter((t) => t.closedAt >= fromT && t.closedAt <= toT);
-		folds.push(foldStats(subset, `Fold ${f + 1}`, fromT, toT, path.slice(a - start, b - start + 1)));
-	}
-	const inTrades = trades.filter((t) => t.fold === 0);
-	const outTrades = trades.filter((t) => t.fold === 1);
-	const calibration = [
-		1,
-		2,
-		3,
-		4,
-		5
-	].map((score) => {
-		const rows = trades.filter((t) => t.setupScore === score);
-		return {
-			score,
-			trades: rows.length,
-			wins: rows.filter((t) => t.pnl > 0).length
-		};
-	});
-	return {
-		strategyVersion: config.strategyVersion,
-		bars: candles.length,
-		warmup,
-		feeRate: config.takerFee,
-		slippageBps: config.slippageBps,
-		folds,
-		inSample: foldStats(inTrades, "In-sample 70%", candles[usableFrom]?.time ?? 0, candles[cut]?.time ?? 0, path.slice(0, Math.max(1, cut - start))),
-		outOfSample: foldStats(outTrades, "Out-of-sample 30%", candles[cut]?.time ?? 0, candles[usableTo]?.time ?? 0, path.slice(Math.max(0, cut - start))),
-		trades,
-		calibration,
-		note: "Fixed rules. Fees and slippage are charged. Folds are evaluation windows, not optimized parameters. This is not a forecast and not a profit claim."
-	};
-}
-function assessSettlement(book, config, opts) {
-	const check = assertApprovedDestination(APPROVED_SOLANA_USDC, "solana", "USDC", SOLANA_USDC_MINT);
-	const net = roundTo(book.realizedNet, 2);
-	const empty = {
-		cumulativeNet: net,
-		increment: 0,
-		share: 0,
-		pending: book.pendingPayout,
-		freeCash: roundTo(Math.max(0, book.cash - config.minCashBuffer), 2),
-		paid: 0,
-		destination: APPROVED_SOLANA_USDC,
-		network: "solana",
-		asset: "USDC",
-		mint: SOLANA_USDC_MINT,
-		txSignature: null
-	};
-	if (!verifyChain(book.events)) return {
-		book,
-		decision: {
-			...empty,
-			status: "CHAIN_BROKEN",
-			note: "The ledger hash chain does not check out. No payout was recorded."
-		}
-	};
-	const increment = roundTo(net - book.settlementWatermark, 2);
-	const share = increment > 0 ? roundTo(increment * config.payoutRatio, 2) : 0;
-	const entitled = roundTo(Math.max(0, net) * config.payoutRatio - book.paidOut, 2);
-	let pending = roundTo(Math.max(0, entitled), 2);
-	let watermark = book.settlementWatermark;
-	let next = book;
-	const room = roundTo(net - book.paidOut, 2);
-	if (net > watermark) watermark = net;
-	if (pending > Math.max(0, room)) pending = roundTo(Math.max(0, room), 2);
-	const base = {
-		cumulativeNet: net,
-		increment,
-		share,
-		pending,
-		freeCash: roundTo(Math.max(0, book.cash - config.minCashBuffer), 2),
-		paid: 0,
-		destination: APPROVED_SOLANA_USDC,
-		network: "solana",
-		asset: "USDC",
-		mint: SOLANA_USDC_MINT,
-		txSignature: null
-	};
-	if (!check.ok) return {
-		book,
-		decision: {
-			...base,
-			status: "BLOCKED_DESTINATION",
-			note: check.reasons.join(" ")
-		}
-	};
-	if (pending < book.pendingPayout) {
-		next = {
-			...book,
-			pendingPayout: pending
-		};
-		if (opts.record && pending !== book.pendingPayout) next = append(next, opts.time, "PAYOUT_CLAWBACK", opts.source, {
-			pending,
-			realizedNet: net
-		});
-		return {
-			book: next,
-			decision: {
-				...base,
-				pending,
-				status: increment < 0 ? "LOSS_RECOVERY" : "CLAWED_BACK",
-				note: "Losses are recovered before any new profit is distributable. Principal is not withdrawn."
-			}
-		};
-	}
-	if (increment < 0 && pending <= book.pendingPayout) return {
-		book,
-		decision: {
-			...base,
-			status: "LOSS_RECOVERY",
-			note: "Losses are recovered before any new profit is distributable. Principal is not withdrawn."
-		}
-	};
-	if (increment <= 0 && pending <= 0) return {
-		book,
-		decision: {
-			...base,
-			status: "NO_PROFIT",
-			note: "No new realized profit. Nothing is withdrawn."
-		}
-	};
-	next = {
-		...book,
-		pendingPayout: pending,
-		settlementWatermark: watermark
-	};
-	if (!opts.destinationVerified) return {
-		book: opts.record ? next : book,
-		decision: {
-			...base,
-			status: "BLOCKED_DESTINATION",
-			note: "Owner has not confirmed the Cash App Solana address."
-		}
-	};
-	if (!opts.authorized) return {
-		book: opts.record ? next : book,
-		decision: {
-			...base,
-			status: "BLOCKED_AUTH",
-			note: "Automated paper settlement is not authorized. Profit stays pending."
-		}
-	};
-	if (!opts.record) return {
-		book,
-		decision: {
-			...base,
-			status: pending + share >= config.minWithdrawalUsd ? "ACCUMULATING" : "BELOW_MINIMUM",
-			note: "Preview only. Ledger not updated."
-		}
-	};
-	if (pending < config.minWithdrawalUsd) {
-		if (pending !== book.pendingPayout || watermark !== book.settlementWatermark) next = append(next, opts.time, "PAYOUT_ACCRUED", opts.source, {
-			pending,
-			minimum: config.minWithdrawalUsd,
-			destination: APPROVED_SOLANA_USDC,
-			network: "solana",
-			asset: "USDC"
-		});
-		return {
-			book: next,
-			decision: {
-				...base,
-				pending,
-				status: "BELOW_MINIMUM",
-				note: `Pending ${pending.toFixed(2)} is below the ${config.minWithdrawalUsd.toFixed(2)} minimum.`
-			}
-		};
-	}
-	const free = roundTo(Math.max(0, next.cash - config.minCashBuffer), 2);
-	if (free < config.minWithdrawalUsd) {
-		if (pending !== book.pendingPayout || watermark !== book.settlementWatermark) next = append(next, opts.time, "PAYOUT_ACCRUED", opts.source, {
-			pending,
-			free,
-			reason: "cash reserved"
-		});
-		return {
-			book: next,
-			decision: {
-				...base,
-				freeCash: free,
-				status: "INSUFFICIENT_CASH",
-				note: "Cash is reserved for the buffer or an open position."
-			}
-		};
-	}
-	const pay = roundTo(Math.min(pending, free), 2);
-	const sweepDay = dayKeyFromUnix(opts.time);
-	if ((next.lastSweepDay ?? "") === sweepDay) {
-		if (pending !== book.pendingPayout || watermark !== book.settlementWatermark) next = append({
-			...next,
-			pendingPayout: pending,
-			settlementWatermark: watermark
-		}, opts.time, "PAYOUT_ACCRUED", opts.source, {
-			pending,
-			sweepDay,
-			reason: "one sweep per UTC day"
-		});
-		else next = {
-			...next,
-			pendingPayout: pending,
-			settlementWatermark: watermark
-		};
-		return {
-			book: next,
-			decision: {
-				...base,
-				pending,
-				freeCash: free,
-				status: "WAITING_NEXT_DAY",
-				note: "A sweep was already marked today. The rest waits for the next UTC day. Nothing was sent."
-			}
-		};
-	}
-	const id = `stl-${Math.round(watermark * 100)}-${Math.round(pay * 100)}-${next.paidOut.toFixed(2)}`;
-	if (next.settlementIds.includes(id)) return {
-		book: next,
-		decision: {
-			...base,
-			status: "DUPLICATE",
-			note: "This settlement id was already recorded."
-		}
-	};
-	next = {
-		...next,
-		cash: roundTo(next.cash - pay, 8),
-		pendingPayout: roundTo(pending - pay, 2),
-		paidOut: roundTo(next.paidOut + pay, 2),
-		settlementIds: [...next.settlementIds, id],
-		lastSweepDay: sweepDay
-	};
-	next = append(next, opts.time, "USDC_CONVERT", opts.source, {
-		usd: pay,
-		usdc: pay,
-		rate: 1,
-		note: "paper mark"
-	});
-	next = append(next, opts.time, "WITHDRAWAL_RECORDED", opts.source, {
-		settlementId: id,
-		amount: pay,
-		asset: "USDC",
-		network: "solana",
-		destination: APPROVED_SOLANA_USDC,
-		mint: SOLANA_USDC_MINT,
-		txSignature: null,
-		status: "PAPER_LEDGER_ONLY"
-	});
-	return {
-		book: next,
-		decision: {
-			...base,
-			pending: next.pendingPayout,
-			paid: pay,
-			freeCash: roundTo(Math.max(0, next.cash - config.minCashBuffer), 2),
-			status: "RECORDED_PAPER",
-			note: "Paper ledger only. No Solana transaction was broadcast."
-		}
-	};
-}
-function setEmergency(book, on, time) {
-	if (!verifyChain(book.events)) return book;
-	if (book.emergency === on) return book;
-	return append({
-		...book,
-		emergency: on
-	}, time, on ? "EMERGENCY_ON" : "EMERGENCY_CLEARED", "owner", { emergency: on });
-}
-function unrealized(book, price, takerFee = 0) {
-	if (!book.position) return 0;
-	const pos = book.position;
-	const gross = (price - pos.entryPrice) * pos.qty;
-	const exitFee = price * pos.qty * Math.max(0, takerFee);
-	return roundTo(gross - exitFee, 2);
-}
-function drawdown(book, price) {
-	const eq = equityOf(book, price);
-	const peak = Math.max(book.peakEquity, eq);
-	if (peak <= 0) return 0;
-	return (peak - eq) / peak;
 }
 var createSsrRpc = (functionId) => {
 	const url = "/_serverFn/" + functionId;
@@ -1215,6 +453,396 @@ var createSsrRpc = (functionId) => {
 		[TSS_SERVER_FUNCTION]: true
 	});
 };
+/**
+* Server-authoritative portfolio API.
+*
+* The browser sends only a command. The server replays the durable ledger,
+* applies the command, and persists the resulting events itself. Event
+* histories from the client are never accepted, so deposits, fills, and
+* balances cannot be fabricated from the browser.
+*
+* DEPOSIT / WITHDRAWAL / RECONCILIATION_ADJUSTMENT are owner actions on this
+* single-operator app: the dashboard is the owner's console. They remain
+* server-validated (positive amounts, available cash checks) and permanently
+* visible in the hash-chained ledger.
+*/
+function asFinite(value) {
+	return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function asText(value) {
+	return typeof value === "string" && value.length > 0 ? value : null;
+}
+/**
+* Shape and validate a client command. Unknown fields reject. Trading limits
+* are replaced server-side; the client's `limits` value is never used.
+*/
+/**
+* Shape and validate a client command; throws on anything unknown or
+* malformed. Trading limits are replaced server-side; the client's `limits`
+* value is never used.
+*/
+function validateCommand(input) {
+	const fail = (error) => {
+		throw new Error(error);
+	};
+	if (typeof input !== "object" || input == null) fail("command is unknown");
+	const raw = input;
+	const kind = asText(raw.kind) ?? fail("command kind is unknown");
+	const id = asText(raw.id) ?? fail("command id is unknown");
+	const time = asFinite(raw.time) ?? fail("command time is unknown");
+	switch (kind) {
+		case "deposit":
+		case "withdraw": {
+			const amount = asFinite(raw.amount) ?? fail("amount is unknown");
+			if (amount <= 0) fail("amount is unknown");
+			return {
+				kind,
+				id,
+				time,
+				amount
+			};
+		}
+		case "adjust": {
+			const amount = asFinite(raw.amount) ?? fail("adjustment is unknown");
+			if (amount === 0) fail("adjustment is unknown");
+			return {
+				kind,
+				id,
+				time,
+				amount,
+				reason: asText(raw.reason) ?? fail("adjustment reason is unknown")
+			};
+		}
+		case "stage-buy":
+		case "sell": {
+			const sleeveId = asText(raw.sleeveId) ?? fail("sleeve is unknown");
+			const qty = asFinite(raw.qty) ?? fail("quantity is unknown");
+			if (qty <= 0) fail("quantity is unknown");
+			const price = asFinite(raw.price) ?? fail("price is unknown");
+			if (price <= 0) fail("price is unknown");
+			const fee = asFinite(raw.fee) ?? fail("fee is unknown");
+			if (fee < 0) fail("fee is unknown");
+			const mark = asFinite(raw.mark) ?? fail("mark is unknown");
+			if (mark <= 0) fail("mark is unknown");
+			return {
+				kind,
+				id,
+				time,
+				sleeveId,
+				qty,
+				price,
+				fee,
+				mark
+			};
+		}
+		default: return fail("command kind is unknown");
+	}
+}
+var submitPortfolioCommand = createServerFn({ method: "POST" }).inputValidator(validateCommand).handler(createSsrRpc("5e92d3c6ce342a66bdb5b5b4bb5e333a6b8c88d94ca02308317b2ae2d5ee7164"));
+var fetchPortfolio = createServerFn({ method: "GET" }).handler(createSsrRpc("3a36df56e0070ae1ca2044384fd1f2e970a140f9abfe92b570352f6ff22ce9f8"));
+var setEmergencyHalt = createServerFn({ method: "POST" }).inputValidator((input) => {
+	const raw = typeof input === "object" && input != null ? input : {};
+	const halted = raw.halted === true;
+	return {
+		halted,
+		reason: asText(raw.reason) ?? (halted ? "owner emergency halt" : "halt cleared by owner")
+	};
+}).handler(createSsrRpc("0d973b9e006053ed3b0568f910fb373af8ed00ae3adb6f78dd7995767185e098"));
+function usd$1(n) {
+	return n.toLocaleString("en-US", {
+		style: "currency",
+		currency: "USD"
+	});
+}
+function fmtUsd(n) {
+	if (n == null || !Number.isFinite(n)) return "—";
+	return usd$1(n);
+}
+function TreasuryTab() {
+	const [snap, setSnap] = (0, import_react.useState)(null);
+	const [error, setError] = (0, import_react.useState)(null);
+	const [busy, setBusy] = (0, import_react.useState)(false);
+	const [note, setNote] = (0, import_react.useState)(null);
+	const [amount, setAmount] = (0, import_react.useState)("1000");
+	const refresh = (0, import_react.useCallback)(async () => {
+		try {
+			setSnap(await fetchPortfolio());
+			setError(null);
+		} catch {
+			setError("The server ledger could not be read.");
+		}
+	}, []);
+	(0, import_react.useEffect)(() => {
+		refresh();
+	}, [refresh]);
+	async function run(command, label) {
+		setBusy(true);
+		setNote(null);
+		try {
+			const result = await submitPortfolioCommand({ data: command });
+			setNote(result.ok ? `${label} recorded on the server ledger.` : `${label} refused: ${result.error ?? "rejected"}`);
+			await refresh();
+		} catch {
+			setNote(`${label} refused: invalid command.`);
+		}
+		setBusy(false);
+	}
+	async function toggleHalt(halted) {
+		setBusy(true);
+		setNote(null);
+		try {
+			await setEmergencyHalt({ data: {
+				halted,
+				reason: halted ? "owner emergency halt" : "halt cleared by owner"
+			} });
+			setNote(halted ? "Emergency halt active. Trading commands are refused." : "Halt cleared. Trading may resume.");
+			await refresh();
+		} catch {
+			setNote("The halt switch could not be reached.");
+		}
+		setBusy(false);
+	}
+	const st = snap?.state ?? null;
+	const mark = st?.lastMark ?? null;
+	const valuation = st ? reconcile(st, mark) : null;
+	const reserved = st ? reservedTotal(st) : 0;
+	const available = st ? availableCash(st) : 0;
+	const held = st ? btcQty(st) : 0;
+	const halted = snap?.halt?.halted === true;
+	const eventsCount = snap?.eventsCount ?? 0;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-4 text-sm",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex flex-wrap items-center justify-between gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+					className: "text-lg font-medium",
+					children: "Treasury — server ledger"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "mt-1 text-muted",
+					children: "One authoritative ledger, stored on the server. Every dollar movement is a hashed, chained event the browser cannot rewrite. The dashboard reads it; it does not own it."
+				})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					className: "h-11 rounded-md border border-border px-3",
+					onClick: () => void refresh(),
+					disabled: busy,
+					children: "Refresh"
+				})]
+			}),
+			snap && !snap.ok ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				className: "text-down",
+				children: [
+					"Ledger integrity failure: ",
+					snap.error,
+					". Trading is refused until this is resolved."
+				]
+			}) : null,
+			error ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "text-down",
+				children: error
+			}) : null,
+			snap?.halt?.halted ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				className: "rounded-md border border-down p-3 text-down",
+				children: [
+					"Emergency halt is active: ",
+					snap.halt.reason,
+					". All trading commands are refused by the server, independent of this page."
+				]
+			}) : null,
+			note ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { children: note }) : null,
+			st && valuation ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-2 gap-2 sm:grid-cols-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Cash",
+							value: fmtUsd(st.cash)
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Reserved",
+							value: fmtUsd(reserved)
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Available",
+							value: fmtUsd(available)
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "BTC held",
+							value: held.toFixed(8)
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-2 gap-2 sm:grid-cols-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Equity (mark)",
+							value: fmtUsd(valuation.equity)
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Unrealized P&L",
+							value: fmtUsd(valuation.unrealized)
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Realized P&L",
+							value: fmtUsd(st.realized)
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Fees paid",
+							value: fmtUsd(st.fees)
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-2 gap-2 sm:grid-cols-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Deposits",
+							value: fmtUsd(st.contributed)
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Adjustments",
+							value: fmtUsd(st.adjustments)
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Reconciliation",
+							value: valuation.status === "balanced" ? "Balanced" : valuation.status === "unknown" ? "Unknown mark" : `Off by ${fmtUsd(valuation.residual)}`
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Stat$1, {
+							label: "Ledger events",
+							value: String(eventsCount)
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "rounded-md border border-border p-3",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+							className: "font-medium",
+							children: "Tax lots (FIFO)"
+						}),
+						st.lots.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-1 text-muted",
+							children: "No open lots."
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+							className: "mt-2 space-y-1 text-muted",
+							children: st.lots.filter((lot) => lot.remaining > 0).map((lot) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+								className: "num text-xs",
+								children: [
+									lot.sleeveId,
+									" · ",
+									lot.remaining,
+									" BTC @ ",
+									usd$1(lot.price),
+									" · basis ",
+									usd$1(lot.remainingBasis)
+								]
+							}, lot.id))
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-2 text-xs text-muted",
+							children: "FIFO lots are an audit trail, not a tax filing."
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "rounded-md border border-border p-3",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+							className: "font-medium",
+							children: "Owner actions"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-1 text-muted",
+							children: "Deposits and withdrawals are owner actions, recorded on the server ledger with a hash chain entry. Nothing is sent to or from any exchange by this page."
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "mt-2 flex flex-wrap gap-2",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "number",
+									value: amount,
+									onChange: (e) => setAmount(e.target.value),
+									className: "h-11 w-36 rounded-md border border-border bg-bg px-3 num text-fg",
+									"aria-label": "USD amount"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "h-11 rounded-md bg-accent px-3 text-accent-fg disabled:opacity-40",
+									disabled: busy,
+									onClick: () => void run({
+										kind: "deposit",
+										id: `dep-${Date.now().toString(36)}`,
+										time: Date.now(),
+										amount: Number(amount)
+									}, "Deposit"),
+									children: "Record deposit"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									className: "h-11 rounded-md border border-border px-3 disabled:opacity-40",
+									disabled: busy,
+									onClick: () => void run({
+										kind: "withdraw",
+										id: `wd-${Date.now().toString(36)}`,
+										time: Date.now(),
+										amount: Number(amount)
+									}, "Withdrawal"),
+									children: "Record withdrawal"
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-2 text-muted",
+							children: "A paper profit is not a withdrawal. Nothing here sends funds."
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "rounded-md border border-border p-3",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+							className: "font-medium",
+							children: "Emergency halt"
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-1 text-muted",
+							children: "The halt lives on the server. When active, trading commands are refused even if this dashboard is down or tampered with."
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "mt-2 flex gap-2",
+							children: halted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "h-11 rounded-md border border-border px-3 disabled:opacity-40",
+								disabled: busy,
+								onClick: () => void toggleHalt(false),
+								children: "Clear halt"
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								className: "h-11 rounded-md border border-down px-3 text-down disabled:opacity-40",
+								disabled: busy,
+								onClick: () => void toggleHalt(true),
+								children: "Trigger emergency halt"
+							})
+						})
+					]
+				})
+			] }) : null
+		]
+	});
+}
+function Stat$1({ label, value }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "rounded-md border border-border bg-surface p-3",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+			className: "text-xs text-muted",
+			children: label
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+			className: "num mt-1 text-lg",
+			children: value
+		})]
+	});
+}
 var fetchMarket = createServerFn({ method: "GET" }).handler(createSsrRpc("a6eda8ba56e67e5554ad9d89a791655f45c97cbd7c37c474b0f994145e7ab731"));
 var fetchDaily = createServerFn({ method: "GET" }).handler(createSsrRpc("75067c53d566cb559ff3c8920e074ac245ca8b19fb9cbf5f1aa57658ba421d0e"));
 var explainBook = createServerFn({ method: "POST" }).validator((input) => {
@@ -1232,6 +860,7 @@ var dispatchHook = createServerFn({ method: "POST" }).validator((input) => {
 	};
 }).handler(createSsrRpc("1c67beb2d100fd4f9362850c1c5ce3d6d993be82561322a315adf3ef85efa6f3"));
 var fetchCoinbaseLink = createServerFn({ method: "GET" }).handler(createSsrRpc("9f524c90d3373fb302ec1383c9a3b2e6ab41608bece97af06f92e8021da836ec"));
+var placeMarketOrder = createServerFn({ method: "POST" }).inputValidator((data) => data).handler(createSsrRpc("b8b7065d06f691004e36f9db137bcc7b1d952e2dcf251312a914023c74b47baf"));
 var fetchGuide = createServerFn({ method: "GET" }).handler(createSsrRpc("ff1376017ec8b2fd2aed6280bc1b77f3fa92cce6e2c9530233372b2518be6798"));
 function closedOnly(candles, nowSec, seconds) {
 	const bucket = nowSec - nowSec % seconds;
@@ -1378,7 +1007,8 @@ var useDesk = create()(persist((set, get) => ({
 		if (closed.length < 70) return;
 		if (!verifyChain(get().book.events)) return;
 		const from = Math.max(60, closed.length - bars);
-		const traded = runSequence(closed.slice(0, closed.length), get().config, {
+		const slice = closed.slice(0, closed.length);
+		const traded = runSequence(slice, get().config, {
 			allowEntries: true,
 			protect: true,
 			source: "replay"
@@ -1529,6 +1159,10 @@ var TABS = [
 	{
 		id: "audit",
 		label: "Audit"
+	},
+	{
+		id: "treasury",
+		label: "Treasury"
 	},
 	{
 		id: "hooks",
@@ -2000,7 +1634,7 @@ function Terminal() {
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 				className: "mt-2 text-sm text-muted",
-				children: link?.balances.state === "read" ? `Coinbase can spend ${usd(link.balances.cash.quoteCash)} of USD and USDC, plus ${link.balances.cash.btc} BTC. This book is still sized from paper cash until you apply that on Connect. No order is sent.` : "This book is sized from paper cash. Coinbase quote cash has not been read, so your account balance is not the capital."
+				children: link?.balances.state === "read" ? `Coinbase can spend ${usd(link.balances.cash.quoteCash)} of USD and USDC, plus ${link.balances.cash.btc} BTC. Live orders remain disabled pending acceptance gates and owner authorization.` : "This book is sized from paper cash. Coinbase quote cash has not been read, so your account balance is not the capital."
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("nav", {
 				className: "mt-4 flex gap-2 overflow-x-auto",
@@ -2082,6 +1716,7 @@ function Terminal() {
 						locked: desk.book.events.length > 0
 					}),
 					tab === "script" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ScriptDesk, { candles: closed }),
+					tab === "treasury" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TreasuryTab, {}),
 					tab === "coinbase" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CoinbaseTab, {
 						link,
 						error: linkError,
@@ -2108,7 +1743,7 @@ function CoinbaseTab({ link, error, busy, realized, bookEmpty, onApplyCash, onCh
 	const price = book?.ok ? book.price : null;
 	const btcValue = btc != null && price != null ? Math.round(btc * price * 100) / 100 : null;
 	const sized = quote != null ? quote + (btcValue ?? 0) : null;
-	const canApply = bookEmpty && sized != null && sized >= 100 && sized <= 1e6;
+	const canApply = bookEmpty && sized != null && sized >= 1 && sized <= 1e6;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "grid gap-4 text-sm",
 		children: [
@@ -2137,9 +1772,9 @@ function CoinbaseTab({ link, error, busy, realized, bookEmpty, onApplyCash, onCh
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("ul", {
 					className: "mt-2 space-y-1 text-muted",
 					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: "Live orders are off. This page has no Coinbase key, so it cannot buy or sell." }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: "Live orders are disabled. API Trade permission is capability only. Acceptance gates and explicit owner authorization are required before any order can be submitted." }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: "The Coinbase phone wallet and the Advanced Trade portfolio are not the same balance. A screenshot of Your crypto does not fund this desk." }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: "Cash App is a 10% paper mark. Nothing is sent." })
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: "Cash App is a 10% paper mark. Nothing is sent. Withdrawals require Transfer permission and a separate path that is not enabled." })
 					]
 				})]
 			}),
@@ -2219,7 +1854,7 @@ function CoinbaseTab({ link, error, busy, realized, bookEmpty, onApplyCash, onCh
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "mt-1 text-muted",
-							children: account?.state === "linked" ? `View ${account.permissions.canView ? "yes" : "no"}, trade ${account.permissions.canTrade ? "yes" : "no"}. Orders stay off.` : account?.state === "rejected" ? account.error : "No key is on the server."
+							children: account?.state === "linked" ? `View ${account.permissions.canView ? "yes" : "no"}, trade ${account.permissions.canTrade ? "yes" : "no"}. Live orders remain disabled pending gates and owner authorization.` : account?.state === "rejected" ? account.error : "No key is on the server."
 						})
 					]
 				})]
@@ -2250,7 +1885,7 @@ function CoinbaseTab({ link, error, busy, realized, bookEmpty, onApplyCash, onCh
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "mt-2 text-muted",
-							children: !bookEmpty ? "The paper book already has history. Reset it before changing the capital." : sized == null ? "Waiting for a Coinbase balance. Orders stay off." : sized < 100 ? "USD, USDC, and Bitcoin value are under $100, which this book will not size." : "This replaces the paper starting cash. It does not send an order."
+							children: !bookEmpty ? "The paper book already has history. Reset it before changing the capital." : sized == null ? "Waiting for a Coinbase balance." : sized < 1 ? "USD, USDC, and Bitcoin value are under $1." : "This replaces the paper starting cash. It does not send an order."
 						})
 					]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -2288,7 +1923,7 @@ function CoinbaseTab({ link, error, busy, realized, bookEmpty, onApplyCash, onCh
 					className: "mt-2 space-y-1 text-muted",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: "View reads balances, fills, and the key itself. It cannot place an order." }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: "Trade places, edits, and cancels orders, and can quote a USDC conversion. This desk does not send those calls." }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: "Trade places, edits, and cancels orders, and can quote a USDC conversion. Live market orders can be sent from this page when the key has Trade." }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: "Transfer moves funds between Coinbase portfolios. It is not a Cash App or Solana send, so it stays off." })
 					]
 				})
@@ -2341,7 +1976,109 @@ function CoinbaseTab({ link, error, busy, realized, bookEmpty, onApplyCash, onCh
 						]
 					})
 				]
+			}),
+			link?.ordersArmed && balances?.state === "read" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LiveOrderPanel, {
+				quote: quote ?? 0,
+				btc: btc ?? 0,
+				price
 			})
+		]
+	});
+}
+function LiveOrderPanel({ quote, btc, price }) {
+	const [side, setSide] = (0, import_react.useState)("BUY");
+	const [size, setSize] = (0, import_react.useState)("1.00");
+	const [busy, setBusy] = (0, import_react.useState)(false);
+	const [result, setResult] = (0, import_react.useState)(null);
+	const maxBuy = quote;
+	const maxSell = price != null && btc > 0 ? Math.round(btc * price * 100) / 100 : 0;
+	async function place() {
+		setBusy(true);
+		setResult(null);
+		const num = Number(size);
+		if (!Number.isFinite(num) || num <= 0) {
+			setResult("Enter a positive size.");
+			setBusy(false);
+			return;
+		}
+		if (side === "BUY" && num > maxBuy) {
+			setResult(`Buy size exceeds available quote cash (${usd(maxBuy)}).`);
+			setBusy(false);
+			return;
+		}
+		if (side === "SELL" && price != null && num > btc) {
+			setResult(`Sell size exceeds available BTC (${btc}).`);
+			setBusy(false);
+			return;
+		}
+		const clientOrderId = `adl-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+		try {
+			const res = await placeMarketOrder({ data: {
+				side,
+				size: num,
+				clientOrderId
+			} });
+			setResult(res.success ? `Order accepted: ${res.orderId}` : `Rejected: ${res.error ?? "unknown"}`);
+		} catch (err) {
+			setResult(err instanceof Error ? err.message : "Request failed");
+		}
+		setBusy(false);
+	}
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "rounded-md border border-border p-3",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+				className: "font-medium",
+				children: "Place live market order"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				className: "mt-1 text-muted",
+				children: [
+					"This sends a real market IOC order on Coinbase Advanced Trade for BTC-USD. Buy size is in USD (quote). Sell size is in BTC (base). Fees apply. Confirm before pressing Place. Maximum buy ",
+					usd(maxBuy),
+					", sell ",
+					btc,
+					" BTC",
+					price != null ? ` (~${usd(maxSell)})` : "",
+					"."
+				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "mt-3 flex flex-wrap gap-2",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: `h-11 rounded-md px-3 ${side === "BUY" ? "bg-up text-white" : "border border-border"}`,
+						onClick: () => setSide("BUY"),
+						children: "Buy"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: `h-11 rounded-md px-3 ${side === "SELL" ? "bg-down text-white" : "border border-border"}`,
+						onClick: () => setSide("SELL"),
+						children: "Sell"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: "text",
+						inputMode: "decimal",
+						value: size,
+						onChange: (e) => setSize(e.target.value),
+						className: "h-11 w-32 rounded-md border border-border px-2 num",
+						placeholder: side === "BUY" ? "USD amount" : "BTC amount"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						className: "h-11 rounded-md bg-accent px-3 text-accent-fg disabled:opacity-40",
+						disabled: busy,
+						onClick: () => void place(),
+						children: busy ? "Placing" : "Place order"
+					})
+				]
+			}),
+			result ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "mt-2 text-sm",
+				children: result
+			}) : null
 		]
 	});
 }

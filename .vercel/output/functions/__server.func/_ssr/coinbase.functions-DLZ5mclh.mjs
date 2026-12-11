@@ -1,7 +1,7 @@
 import { t as createServerFn } from "./ssr.mjs";
 import { t as createServerRpc } from "./createServerRpc-A6pJPYTF.mjs";
 import { o as SOLANA_USDC_MINT, t as APPROVED_SOLANA_USDC } from "./types-C1sg_twV.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/coinbase.functions-BCcDBDEE.js
+//#region node_modules/.nitro/vite/services/ssr/assets/coinbase.functions-DLZ5mclh.js
 var BROKERAGE_HOST = "api.coinbase.com";
 var BROKERAGE_PREFIX = "/api/v3/brokerage";
 var COINBASE_PATHS = {
@@ -110,6 +110,49 @@ async function signRestJwt(keyName, pem, method, path) {
 	sign.update(signingInput);
 	sign.end();
 	return `${signingInput}.${b64url(derToRaw(sign.sign(pem)))}`;
+}
+function finite(value) {
+	return value != null && Number.isFinite(value);
+}
+function authorizeExecution(snapshot, mode, intent = "increase") {
+	const reasons = [];
+	const reducing = intent === "reduce";
+	if (!finite(snapshot.orderNotional) || snapshot.orderNotional < 0) reasons.push("order size is unknown");
+	if (!finite(snapshot.maxOrderNotional) || snapshot.maxOrderNotional < 0) reasons.push("maximum order size is unknown");
+	else if (finite(snapshot.orderNotional) && snapshot.orderNotional > snapshot.maxOrderNotional + 1e-9) reasons.push("order exceeds maximum size");
+	if (!reducing) {
+		if (!finite(snapshot.positionNotional) || snapshot.positionNotional < 0) reasons.push("position exposure is unknown");
+		if (!finite(snapshot.maxPositionNotional) || snapshot.maxPositionNotional < 0) reasons.push("maximum position is unknown");
+		else if (finite(snapshot.positionNotional) && finite(snapshot.orderNotional) && snapshot.positionNotional + snapshot.orderNotional > snapshot.maxPositionNotional + 1e-9) reasons.push("order exceeds position exposure");
+		if (!finite(snapshot.availableBalance) || snapshot.availableBalance < 0) reasons.push("available balance is unknown");
+		else if (finite(snapshot.orderNotional) && snapshot.orderNotional > snapshot.availableBalance + 1e-9) reasons.push("insufficient balance");
+		if (!finite(snapshot.dailyLoss)) reasons.push("daily loss is unknown");
+		else if (!finite(snapshot.maxDailyLoss)) reasons.push("daily loss limit is unknown");
+		else if (snapshot.dailyLoss >= snapshot.maxDailyLoss) reasons.push("daily loss breach");
+		if (!finite(snapshot.drawdown)) reasons.push("drawdown is unknown");
+		else if (!finite(snapshot.maxDrawdown)) reasons.push("drawdown limit is unknown");
+		else if (snapshot.drawdown >= snapshot.maxDrawdown) reasons.push("drawdown breach");
+		if (snapshot.systemHalted == null) reasons.push("halt state is unknown");
+		else if (snapshot.systemHalted) reasons.push("system halt");
+	} else if (snapshot.systemHalted == null) reasons.push("halt state is unknown");
+	if (!finite(snapshot.marketDataAgeMs) || snapshot.marketDataAgeMs < 0) reasons.push("market data freshness is unknown");
+	else if (!finite(snapshot.maxMarketDataAgeMs)) reasons.push("market data age limit is unknown");
+	else if (snapshot.marketDataAgeMs > snapshot.maxMarketDataAgeMs) reasons.push("stale market data");
+	if (snapshot.duplicate == null) reasons.push("duplicate status is unknown");
+	else if (snapshot.duplicate) reasons.push("duplicate execution");
+	if (snapshot.gatesPassed == null || snapshot.ownerAuthorized == null) reasons.push("authorization state is unknown");
+	else if (mode === "live" && (snapshot.gatesPassed !== true || snapshot.ownerAuthorized !== true)) reasons.push("acceptance gates have not passed or owner has not authorized");
+	if (mode === "live") {
+		reasons.push("LIVE_ORDER_ALLOWED is false");
+		return {
+			allowed: false,
+			reasons
+		};
+	}
+	return {
+		allowed: reasons.length === 0,
+		reasons
+	};
 }
 /** Public RPC results for one address. A missing account is an unread address, not proof it is wrong. */
 function parseDestinationRpc(address, accountRpc, tokenRpc) {
@@ -280,8 +323,10 @@ var fetchCoinbaseLink = createServerFn({ method: "GET" }).handler(fetchCoinbaseL
 			}
 		};
 		const balances = await readBalances(keyName, secret, permissions.canView);
+		const ordersArmed = false;
 		return {
 			...base,
+			ordersArmed,
 			account: {
 				state: "linked",
 				permissions
@@ -302,5 +347,32 @@ var fetchCoinbaseLink = createServerFn({ method: "GET" }).handler(fetchCoinbaseL
 		};
 	}
 });
+var placeMarketOrder_createServerFn_handler = createServerRpc({
+	id: "b8b7065d06f691004e36f9db137bcc7b1d952e2dcf251312a914023c74b47baf",
+	name: "placeMarketOrder",
+	filename: "src/lib/coinbase.functions.ts"
+}, (opts) => placeMarketOrder.__executeServer(opts));
+var placeMarketOrder = createServerFn({ method: "POST" }).inputValidator((data) => data).handler(placeMarketOrder_createServerFn_handler, async ({ data }) => {
+	return {
+		success: false,
+		error: `Live orders are disabled. ${authorizeExecution({
+			positionNotional: null,
+			maxPositionNotional: null,
+			orderNotional: Number.isFinite(data.size) ? data.size : null,
+			maxOrderNotional: null,
+			availableBalance: null,
+			dailyLoss: null,
+			maxDailyLoss: null,
+			drawdown: null,
+			maxDrawdown: null,
+			marketDataAgeMs: null,
+			maxMarketDataAgeMs: null,
+			duplicate: null,
+			systemHalted: null,
+			gatesPassed: null,
+			ownerAuthorized: null
+		}, "live").reasons[0] ?? "Rejected."}`
+	};
+});
 //#endregion
-export { fetchCoinbaseLink_createServerFn_handler };
+export { fetchCoinbaseLink_createServerFn_handler, placeMarketOrder_createServerFn_handler };

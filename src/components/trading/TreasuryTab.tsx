@@ -4,7 +4,10 @@ import { reconcile, availableCash, reservedTotal, btcQty, openBasis } from "@/li
 import type { Lot } from "@/lib/trading/portfolio.ts";
 import { usd } from "./shared";
 
-const fmtUsd = usd;
+function fmtUsd(n: number | null): string {
+  if (n == null || !Number.isFinite(n)) return "—";
+  return usd(n);
+}
 
 type Snapshot = {
   ok: boolean;

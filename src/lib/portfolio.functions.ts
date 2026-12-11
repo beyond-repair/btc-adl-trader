@@ -97,13 +97,13 @@ export const submitPortfolioCommand = createServerFn({ method: "POST" })
 export const fetchPortfolio = createServerFn({ method: "GET" }).handler(async () => {
   const sql = await getSql();
   const load = await loadLedger(sql);
-  if (!load.ok) return { ok: false as const, error: load.error, halt: null, valuation: null };
+  if (!load.ok) return { ok: false as const, error: load.error, halt: null, eventsCount: 0, state: null };
   const halt = await readHalt(sql);
   return {
     ok: true as const,
     error: null,
     halt,
-    events: load.events,
+    eventsCount: load.events.length,
     state: {
       cash: load.state.cash,
       reservedCash: load.state.reservedCash,
