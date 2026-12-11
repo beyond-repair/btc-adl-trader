@@ -125,11 +125,16 @@ async function insertEvent(tx: Sql, event: PortfolioEvent): Promise<void> {
   );
 }
 
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
+/** Commands as the ledger accepts them: limits are supplied by the server, never the caller. */
+export type LedgerCommand = DistributiveOmit<PortfolioCommand, "limits">;
+
 /**
  * Apply one command against the durable ledger. Returns the pre-call state
  * when ignored/rejected; nothing is written unless every event applies.
  */
-export async function appendCommand(sql: Sql, command: PortfolioCommand): Promise<AppendResult> {
+export async function appendCommand(sql: Sql, command: LedgerCommand): Promise<AppendResult> {
   return sql.transaction(async (tx) => {
     // Serialize appends across processes; held until the transaction ends.
     await tx.query("select pg_advisory_xact_lock(hashtext('portfolio_ledger'))");
@@ -152,7 +157,7 @@ export async function appendCommand(sql: Sql, command: PortfolioCommand): Promis
     // carry no limits field, so the pass-through is safe.
     const effective =
       command.kind === "stage-buy" || command.kind === "sell"
-        ? { ...command, limits: SERVER_PORTFOLIO_LIMITS }
+        ? ({ ...command, limits: SERVER_PORTFOLIO_LIMITS } as PortfolioCommand)
         : command;
     const result = applyCommand(state, effective);
     for (const event of result.appended) await insertEvent(tx, event);

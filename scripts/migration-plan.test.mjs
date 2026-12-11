@@ -58,7 +58,12 @@ test("non-.sql entries are dropped (readdir also yields the auth/ directory)", (
 
 test("the auth schema ships outside the globbed directory", () => {
   const migrationsDir = join(projectRoot(), "migrations");
-  assert.deepEqual(pendingMigrations(readdirSync(migrationsDir), []), []);
+  // The app may own its own migrations here; what must never happen is the
+  // auth schema being copied up (basename keying would silently skip it on a
+  // database that already ran the original).
+  const names = readdirSync(migrationsDir).filter(isMigrationFile);
+  assert.equal(names.includes("0001_auth.sql"), false);
+  assert.deepEqual(pendingMigrations(names, []).filter((m) => m.name === "0001_auth.sql"), []);
   assert.ok(readdirSync(join(migrationsDir, "auth")).includes("0001_auth.sql"));
 });
 

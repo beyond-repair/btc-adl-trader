@@ -103,7 +103,7 @@ const T0 = 1_700_000_000_000;
 const SLEEVE = "rsi-m5";
 
 function cloneRow(row: Row): Row {
-  return { ...row, payload: { ...row.payload } };
+  return { ...row, payload: { ...(row.payload as object) } };
 }
 
 const deposit = (id: string, amount: number) => ({ kind: "deposit" as const, id, time: T0, amount });
@@ -197,7 +197,7 @@ test("hash-chain tampering makes the ledger refuse to load", async () => {
   await appendCommand(db, buy("o1", 0.01, 50_000));
   // Simulate a tampered row: rewrite a deposit amount in place.
   const row = store.events[0]!;
-  row.payload = { ...row.payload, amount: 999_999 };
+  row.payload = { ...(row.payload as object), amount: 999_999 };
   const load = await loadLedger(db);
   assert.equal(load.ok, false);
   if (!load.ok) assert.match(load.error, /ledger integrity failure|hash mismatch/);

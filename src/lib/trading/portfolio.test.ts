@@ -178,11 +178,16 @@ test("exposure, concentration, and drawdown rejects are server-side checks", () 
   assert.equal(blind.state.events.at(-1)?.payload.reason, "mark is unknown");
 });
 
-test("live authorization is unchanged and the server uses its own limits", () => {
+test("live authorization is unchanged and the ledger is server-authoritative", () => {
   assert.equal(LIVE_ORDER_ALLOWED, false);
-  const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../portfolio.functions.ts"), "utf8");
-  assert.match(src, /SERVER_PORTFOLIO_LIMITS/);
-  assert.match(src, /replay\(data\.events\)/);
-  assert.doesNotMatch(src, /LIVE_ORDER_ALLOWED\s*=\s*true/);
-  assert.doesNotMatch(src, /placeMarketOrder/);
+  const dir = join(dirname(fileURLToPath(import.meta.url)), "..");
+  const fnSrc = readFileSync(join(dir, "portfolio.functions.ts"), "utf8");
+  const ledgerSrc = readFileSync(join(dir, "ledger.server.ts"), "utf8");
+  // Server limits, never client limits.
+  assert.match(ledgerSrc, /SERVER_PORTFOLIO_LIMITS/);
+  // The client can never submit event history — commands only.
+  assert.doesNotMatch(fnSrc, /replay\(data\.events\)/);
+  assert.doesNotMatch(fnSrc, /events:\s*PortfolioEvent\[\]/);
+  assert.doesNotMatch(fnSrc, /LIVE_ORDER_ALLOWED\s*=\s*true/);
+  assert.doesNotMatch(fnSrc, /placeMarketOrder/);
 });

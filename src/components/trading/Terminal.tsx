@@ -22,6 +22,7 @@ import {
   Webhook,
 } from "lucide-react";
 import { ScriptDesk } from "@/components/trading/ScriptDesk";
+import { TreasuryTab } from "@/components/trading/TreasuryTab";
 import { latestAnalysis } from "@/lib/trading/analyze";
 import { drawdown, equityOf, runBacktest, unrealized, verifyChain } from "@/lib/trading/book";
 import { explainBook, dispatchHook, fetchDaily, fetchMarket, type MarketSnapshot } from "@/lib/market.functions";
@@ -41,7 +42,7 @@ import {
   type FoldReport,
 } from "@/lib/trading/types";
 
-type Tab = "position" | "ledger" | "test" | "settle" | "audit" | "hooks" | "rules" | "script" | "coinbase";
+type Tab = "position" | "ledger" | "test" | "settle" | "audit" | "treasury" | "hooks" | "rules" | "script" | "coinbase";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "position", label: "Position" },
@@ -49,6 +50,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "test", label: "Backtest" },
   { id: "settle", label: "USDC" },
   { id: "audit", label: "Audit" },
+  { id: "treasury", label: "Treasury" },
   { id: "hooks", label: "Hooks" },
   { id: "rules", label: "Rules" },
   { id: "script", label: "Script" },
@@ -561,6 +563,7 @@ export function Terminal() {
         )}
         {tab === "rules" && <RulesTab config={desk.config} onConfig={desk.updateConfig} locked={desk.book.events.length > 0} />}
         {tab === "script" && <ScriptDesk candles={closed} />}
+        {tab === "treasury" && <TreasuryTab />}
         {tab === "coinbase" && (
           <CoinbaseTab
             link={link}
