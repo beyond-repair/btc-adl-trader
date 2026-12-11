@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080/",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "ADL BTC Trader",
+      "hasCanvas": false,
+      "bodyTextLen": 1452,
+      "bodyTextHash": "569154f785616f3ff2edc550a0d3d0fe0eedd2589861c9cb24287e94b96da3bd",
+      "bodyTextPrefix": "ATOMIC DREAM LABS ADL BTC Trader BTC-USD · paper desk · Coinbase",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "ADL BTC Trader",
+      "hasCanvas": false,
+      "bodyTextLen": 1946,
+      "bodyTextHash": "ae259800b487c4def1481860d980f70888788e17b7cc41f786035c42e2c6c99d",
+      "bodyTextPrefix": "ATOMIC DREAM LABS ADL BTC Trader BTC-USD · paper desk · Coinbase",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}
