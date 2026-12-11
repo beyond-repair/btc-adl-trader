@@ -132,7 +132,7 @@ export function getStrategy(id: string): StrategyRecord | undefined {
 }
 
 export const GATE_STATUS = {
-  gate0_legacyReconstruction: "IN_PROGRESS — registry plus FortiTrade RSI paper port; no strategy approved",
+  gate0_legacyReconstruction: "IN_PROGRESS — RSI paper port and portfolio ledger; no strategy approved",
   gate1_venueAdapters: "NOT_STARTED",
   gate2_statisticalAcceptance: "NOT_STARTED",
   gate3_fourWeekPaper: "NOT_STARTED",
